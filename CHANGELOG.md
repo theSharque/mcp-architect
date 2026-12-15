@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1] - 2026-12-15
+
+### Security
+
+- Bump `@modelcontextprotocol/sdk` to 1.32.2 (session binding, request-body limits, OAuth, validation memory).
+- Refresh transitive audit overrides: `hono` 4.13.27, `@hono/node-server` 2.1.12, `body-parser` 2.4.0, `qs` 6.17.2, `fast-uri` 3.1.9, `ip-address` 10.7.7, `proxy-addr` 2.0.8, `cross-spawn` 7.1.2, `express-rate-limit` 8.7.6, `ajv` 8.20.0.
+
+### Changed
+
+- GitHub Actions publishes to npm with OIDC trusted publishing (no `NPM_TOKEN`). Wait until the version is visible on npm before publishing to the MCP Registry.
+
 ## [1.12.0] - 2026-11-24
 
 ### Security
@@ -77,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Entries, slices, and stricter local storage layout.
 
+[1.12.1]: https://github.com/theSharque/mcp-architect/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/theSharque/mcp-architect/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/theSharque/mcp-architect/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/theSharque/mcp-architect/compare/v1.10.0...v1.11.0

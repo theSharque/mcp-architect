@@ -105,6 +105,7 @@ Store and manage project architecture, modules, scripts, data flow, and usage ex
 7. **Need a category** (all APIs, all domain terms) → `list-slices` → `get-slice` with `format=compact` or `table`; use `offset` when `hasMore` is true.
 8. **Find by name** → `search-entries` → `get-entry` for full payload.
 9. **After code refactor (same modules)** → `refactor-architecture`: `scan` → dryRun preview → apply with `confirm=true`.
+10. **After a merge (catalog vs workspace)** → `actualize` until `status=done`. MCP cannot read the workspace; the agent stats local files and returns `exists` + `sizeBytes` only. If validate fails, fix entries then call `actualize` again with the same `runId` (no `results`) to continue remaining paths.
 
 | Scenario | Tool |
 |----------|------|
@@ -115,6 +116,7 @@ Store and manage project architecture, modules, scripts, data flow, and usage ex
 | Diagnose graph + empty slices | `validate` (or `validate-architecture`) |
 | Catalog JSON corrupt (extra data after JSON) | `fix-data` |
 | Sync paths/names after refactor | `refactor-architecture` (dryRun, then confirm) |
+| Catalog file refs vs workspace after merge | `actualize` until `done`; recap is what to tell the user |
 | Index out of sync | `rebuild-entry-index` |
 | Create project from scratch | `set-project-architecture` with `replaceModules: true` |
 | Onboard a fresh git clone (phased) | Copy [`.cursor/rules/architector-onboarding.mdc`](.cursor/rules/architector-onboarding.mdc) → ask agent to onboard phase by phase |
@@ -344,6 +346,7 @@ Lists all projects in local storage (`~/.mcp-architector`). **Call this first.**
 | `delete-slice` | Remove custom slice |
 | `rebuild-entry-index` | Rebuild `entries/index.json` from entry files |
 | `fix-data` | Repair leftover/corrupt catalog JSON; rebuild index |
+| `actualize` | After merge: page catalog paths; agent stats workspace; MCP strips missing refs and recaps |
 
 **Built-in `sliceId` values:** `api`, `persistence`, `events`, `domain`, `flows`, `integrations`, `config`, `runtime`, `decisions`, `scripts`.
 
@@ -430,6 +433,18 @@ Rebuilds `dataFlow` for all modules from module file `dependencies` or existing 
 **Input:** `projectId`, `checkInverse`, `checkModuleDeps`, `checkEntryCoverage`, `checkStorage`, `checkEmptySlices`, `checkSliceCoverage`, `checkModuleEntryCounts`, `moduleEntryMax` (default `50`), `moduleEntryMin` (optional; omit to disable min check) — all boolean flags default `true` unless noted
 
 **Output:** `valid`, `issueCount`, `summary`, `stats`, `issuesByKind`, `issues[]`, `coverage`, `checksRun`
+
+### actualize
+
+Post-merge ritual: catalog file refs vs the workspace. MCP has no git or filesystem of the repo. The agent stats local paths; MCP strips missing refs, validates, and continues the same run after the agent fixes validation issues.
+
+**Loop:** (1) `actualize` with `projectId` → page of `{ path, modules, entryCount }` plus `instruction`. (2) Stat each path; call `actualize` with `runId` and `results[]` `{ path, exists, sizeBytes }` for **this page only** — no file contents. (3) If `status=validate-failed`, fix with `set-entry` / `set-module-details` / `validate`, then `actualize` with the same `runId` and **no** `results`. The consumed page is not re-issued. (4) Repeat until `status=done`. On `done`, the recap (`wrong` / `fixed` / `open`) is what to tell the user; `get-entry` only for leftover `open.review`. `reset: true` starts a new run after a new merge.
+
+**Corrections MCP applies:** `exists: false` removes the path from `entry.refs.files` and `module.files`, then deletes orphan entries (empty `refs.files` and no `entryIds`). Modules are not deleted; `modulesAllFilesMissing` lists names so the agent can call `delete-module` if wanted. Size changes update a sidecar fingerprint and `review[]` — facts are not rewritten from size.
+
+**Input:** `projectId`, `runId` (optional), `reset` (optional), `dryRun` (optional, default `false`), `limit` (default 25, max 50), `results[]` (optional, max 50). Paths must be relative; absolute and `..` are ignored.
+
+**Output:** `status` (`check` | `validate-failed` | `done`), `instruction` on check pages, `items`, `offset`, `total`, `hasMore`, `applied`, `review`, `validation`, `recap` on `done`, `summary`.
 
 ### fix-data
 

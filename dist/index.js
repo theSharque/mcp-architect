@@ -15,6 +15,7 @@ import { MODULE_ENTRIES_REMINDER, suggestKindsFromFiles } from "./agent-hints.js
 import { upsertFacts, MAX_BULK_ENTRIES } from "./entry-sync.js";
 import { BULK_BATCH_GUIDANCE } from "./agent-hints.js";
 import { runProjectValidation } from "./project-validate.js";
+import { MAX_ACTUALIZE_LIMIT, runActualize } from "./actualize.js";
 import { buildDataFlowFromDependsOn, buildDataFlowFromModules, diffFlowEdges, mergeDataFlow, mergeModules, pruneDataFlow, recomputeProvidesTo, removeModuleFromDataFlow, syncModuleDependsOn, } from "./data-flow.js";
 async function loadModuleDetailsMap(projectId, architecture) {
     const map = new Map();
@@ -693,6 +694,132 @@ server.registerTool("validate-architecture", {
     inputSchema: validationInputSchema,
     outputSchema: validationOutputSchema,
 }, async (params) => runValidationTool(params));
+server.registerTool("actualize", {
+    title: "Actualize Catalog Paths",
+    description: "After a merge, page catalog file refs so the agent can stat the workspace. MCP does not read the workspace or git. First call returns a page of paths plus a check instruction. Agent returns exists and sizeBytes only — never file contents. Missing paths are stripped from entry.refs.files and module.files; orphan entries with empty files and no entryIds are deleted. Modules are not deleted. Size changes are review-only. The reported page is always consumed. If validate fails, fix catalog then call actualize with the same runId and no results to continue remaining paths. reset:true starts a new run. dryRun previews without writing.",
+    inputSchema: {
+        projectId: projectIdSchema,
+        runId: z.string().optional().describe("Continue this run; omit on first page"),
+        reset: z.boolean().optional().describe("Start a new run after a new merge (default false)"),
+        dryRun: z
+            .boolean()
+            .optional()
+            .describe("Preview strip/orphan counts without writing (default false)"),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_ACTUALIZE_LIMIT)
+            .optional()
+            .describe("Unique paths per page (default 25, max 50)"),
+        results: z
+            .array(z.object({
+            path: z.string().describe("Relative catalog path from the current page"),
+            exists: z.boolean().describe("Whether the path exists in the workspace"),
+            sizeBytes: z.number().int().nonnegative().optional().describe("Workspace file size"),
+        }))
+            .max(MAX_ACTUALIZE_LIMIT)
+            .optional()
+            .describe("Stat results for the current page only"),
+    },
+    outputSchema: {
+        projectId: z.string(),
+        runId: z.string(),
+        status: z.enum(["check", "validate-failed", "done"]),
+        instruction: z.string().optional(),
+        items: z
+            .array(z.object({
+            path: z.string(),
+            modules: z.array(z.string()),
+            entryCount: z.number(),
+        }))
+            .optional(),
+        offset: z.number(),
+        total: z.number(),
+        hasMore: z.boolean(),
+        dryRun: z.boolean(),
+        applied: z
+            .object({
+            missingStripped: z.number(),
+            orphansDeleted: z.number(),
+            reviewCount: z.number(),
+        })
+            .optional(),
+        review: z
+            .array(z.object({
+            path: z.string(),
+            entryCount: z.number(),
+            entries: z.array(z.object({
+                id: z.string(),
+                kind: z.string(),
+                title: z.string(),
+                moduleName: z.string().optional(),
+            })),
+        }))
+            .optional(),
+        modulesAllFilesMissing: z.array(z.string()).optional(),
+        validation: z.object(validationOutputSchema).optional(),
+        recap: z
+            .object({
+            wrong: z.object({
+                missingPaths: z.object({ items: z.array(z.string()), more: z.number() }),
+                orphanEntries: z.array(z.object({ id: z.string(), kind: z.string(), title: z.string() })),
+                orphanEntriesMore: z.number(),
+                modulesAllFilesMissing: z.object({ items: z.array(z.string()), more: z.number() }),
+                sizeChangedPaths: z.object({ items: z.array(z.string()), more: z.number() }),
+            }),
+            fixed: z.object({
+                strippedPaths: z.object({ items: z.array(z.string()), more: z.number() }),
+                orphanEntries: z.array(z.object({ id: z.string(), kind: z.string(), title: z.string() })),
+                orphanEntriesMore: z.number(),
+            }),
+            open: z.object({
+                review: z.array(z.object({
+                    path: z.string(),
+                    entryCount: z.number(),
+                    entries: z.array(z.object({
+                        id: z.string(),
+                        kind: z.string(),
+                        title: z.string(),
+                        moduleName: z.string().optional(),
+                    })),
+                })),
+                reviewMore: z.number(),
+                modulesAllFilesMissing: z.object({ items: z.array(z.string()), more: z.number() }),
+            }),
+            stats: z.object({
+                checked: z.number(),
+                missingStripped: z.number(),
+                orphansDeleted: z.number(),
+                reviewCount: z.number(),
+            }),
+            summary: z.string(),
+        })
+            .optional(),
+        summary: z.string(),
+    },
+    annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+    },
+}, async (params) => {
+    const projectId = resolveProjectId(params.projectId);
+    const result = await runActualize(projectId, {
+        runId: params.runId,
+        reset: params.reset,
+        dryRun: params.dryRun,
+        limit: params.limit,
+        results: params.results,
+    });
+    const text = result.status === "check" && result.instruction
+        ? `${result.summary}\n\n${result.instruction}\n\n${JSON.stringify(result, null, 2)}`
+        : `${result.summary}\n\n${JSON.stringify(result, null, 2)}`;
+    return {
+        content: [{ type: "text", text }],
+        structuredContent: { ...result },
+    };
+});
 server.registerTool("fix-data", {
     title: "Fix Catalog Data",
     description: "Run when catalog JSON is corrupt (list-modules, get-module-details, or validate fail with extra data after JSON). Rewrites the first valid JSON object in architecture, modules, entries, and slices; removes leftover .tmp files; rebuilds the entry index. Does not delete facts. Optional dryRun previews without writing.",

@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.13.0] - 2026-12-15
+
+### Added
+
+- `actualize` tool: page catalog file refs to the agent (MCP has no workspace), apply missing-path strips and orphan-entry deletes, fingerprint sizes for review, validate, and recap what was wrong vs fixed. Same `runId` continues after a validate failure; `reset` starts a new run.
+
 ## [1.12.2] - 2026-12-15
 
 ### Changed
@@ -94,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Entries, slices, and stricter local storage layout.
 
+[1.13.0]: https://github.com/theSharque/mcp-architect/compare/v1.12.2...v1.13.0
 [1.12.2]: https://github.com/theSharque/mcp-architect/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/theSharque/mcp-architect/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/theSharque/mcp-architect/compare/v1.11.1...v1.12.0

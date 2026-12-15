@@ -391,3 +391,96 @@ export interface FixDataResult {
   summary: string;
   dryRun: boolean;
 }
+
+export interface ActualizePathResult {
+  path: string;
+  exists: boolean;
+  sizeBytes?: number;
+}
+
+export interface ActualizePathItem {
+  path: string;
+  modules: string[];
+  entryCount: number;
+}
+
+export interface ActualizeReviewEntry {
+  id: string;
+  kind: string;
+  title: string;
+  moduleName?: string;
+}
+
+export interface ActualizeReviewItem {
+  path: string;
+  entryCount: number;
+  entries: ActualizeReviewEntry[];
+}
+
+export interface ActualizeCappedList {
+  items: string[];
+  more: number;
+}
+
+export interface ActualizeOrphanRecap {
+  id: string;
+  kind: string;
+  title: string;
+}
+
+export interface ActualizeRecap {
+  wrong: {
+    missingPaths: ActualizeCappedList;
+    orphanEntries: ActualizeOrphanRecap[];
+    orphanEntriesMore: number;
+    modulesAllFilesMissing: ActualizeCappedList;
+    sizeChangedPaths: ActualizeCappedList;
+  };
+  fixed: {
+    strippedPaths: ActualizeCappedList;
+    orphanEntries: ActualizeOrphanRecap[];
+    orphanEntriesMore: number;
+  };
+  open: {
+    review: ActualizeReviewItem[];
+    reviewMore: number;
+    modulesAllFilesMissing: ActualizeCappedList;
+  };
+  stats: {
+    checked: number;
+    missingStripped: number;
+    orphansDeleted: number;
+    reviewCount: number;
+  };
+  summary: string;
+}
+
+export interface ActualizeRequest {
+  runId?: string;
+  reset?: boolean;
+  dryRun?: boolean;
+  limit?: number;
+  results?: ActualizePathResult[];
+}
+
+export interface ActualizeResult {
+  projectId: string;
+  runId: string;
+  status: 'check' | 'validate-failed' | 'done';
+  instruction?: string;
+  items?: ActualizePathItem[];
+  offset: number;
+  total: number;
+  hasMore: boolean;
+  dryRun: boolean;
+  applied?: {
+    missingStripped: number;
+    orphansDeleted: number;
+    reviewCount: number;
+  };
+  review?: ActualizeReviewItem[];
+  modulesAllFilesMissing?: string[];
+  validation?: ProjectValidationResult;
+  recap?: ActualizeRecap;
+  summary: string;
+}

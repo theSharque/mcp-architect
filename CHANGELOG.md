@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.2] - 2026-12-15
+
+### Changed
+
+- Wait up to 10 minutes for npm to serve the new version (public registry curl, no auth token) so MCP Registry publish is not skipped after a slow npm ingest.
+
 ## [1.12.1] - 2026-12-15
 
 ### Security
@@ -88,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Entries, slices, and stricter local storage layout.
 
+[1.12.2]: https://github.com/theSharque/mcp-architect/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/theSharque/mcp-architect/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/theSharque/mcp-architect/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/theSharque/mcp-architect/compare/v1.11.0...v1.11.1
